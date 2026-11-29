@@ -3,10 +3,11 @@
 #   .\scripts\install.ps1 -Vessel agy -Dest "$HOME\.gemini\skills"
 #   .\scripts\install.ps1 -Vessel opencode -Dest "$HOME\.config\opencode\skills"
 #   .\scripts\install.ps1 -Vessel codex -Dest "$HOME\.agents\skills" -Mode copy
+#   .\scripts\install.ps1 -Vessel deepseek -Dest "$HOME\.dsh\skills" -Mode copy
 
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("agy", "grok", "opencode", "codex")]
+    [ValidateSet("agy", "grok", "opencode", "codex", "deepseek", "dsh", "deepseek-harness")]
     [string]$Vessel,
 
     [Parameter(Mandatory = $true)]

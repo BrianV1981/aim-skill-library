@@ -6,6 +6,7 @@
 #   ./scripts/install.sh --vessel grok     --dest "$HOME/.grok/skills"
 #   ./scripts/install.sh --vessel agy      --dest "$HOME/.gemini/antigravity-cli/skills" --mode symlink
 #   ./scripts/install.sh --vessel opencode --dest "$HOME/.config/opencode/skills" --mode symlink
+#   ./scripts/install.sh --vessel deepseek --dest "${DSH_HOME:-$HOME/.dsh}/skills" --mode symlink
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,9 +32,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$VESSEL" || -z "$DEST" ]]; then
-  echo "Usage: $0 --vessel agy|grok|opencode|codex --dest <skills-dir> [--mode symlink|copy] [--commands-dest <dir>] [--no-commands]" >&2
+  echo "Usage: $0 --vessel agy|grok|opencode|codex|deepseek --dest <skills-dir> [--mode symlink|copy] [--commands-dest <dir>] [--no-commands]" >&2
   exit 1
 fi
+
+# Vessel aliases (canonical directory: vessels/<id>/manifest.txt).
+case "$VESSEL" in
+  dsh|deepseek-harness) VESSEL="deepseek" ;;
+esac
 
 MANIFEST="$ROOT/vessels/$VESSEL/manifest.txt"
 if [[ ! -f "$MANIFEST" ]]; then

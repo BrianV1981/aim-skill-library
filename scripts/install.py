@@ -6,6 +6,7 @@ Usage:
   python scripts/install.py --vessel agy --dest ~/.gemini/skills --mode auto
   python scripts/install.py --vessel opencode --dest ~/.config/opencode/skills --mode auto
   python scripts/install.py --vessel codex --dest ~/.agents/skills --mode copy
+  python scripts/install.py --vessel deepseek --dest ~/.dsh/skills --mode auto
 """
 from __future__ import annotations
 
@@ -19,6 +20,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SAFE_SKILL_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$")
+
+# Vessel aliases: the canonical directory is vessels/<id>/manifest.txt.
+VESSEL_ALIASES = {
+    "dsh": "deepseek",
+    "deepseek-harness": "deepseek",
+}
+
+
+def normalize_vessel(vessel: str) -> str:
+    key = vessel.strip().lower()
+    return VESSEL_ALIASES.get(key, key)
 
 
 def _remove_target(path: Path) -> None:
@@ -144,6 +156,7 @@ def install_vessel_pack(
     commands_dest: Path | None = None,
     no_commands: bool = False,
 ) -> int:
+    vessel = normalize_vessel(vessel)
     manifest = root / "vessels" / vessel / "manifest.txt"
     if not manifest.is_file():
         print(f"No manifest for vessel: {vessel}", file=sys.stderr)
@@ -213,7 +226,11 @@ def install_vessel_pack(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Install aim-skill-library pack for a target CLI/IDE vessel.")
-    parser.add_argument("--vessel", required=True, help="Target vessel: agy | grok | opencode | codex")
+    parser.add_argument(
+        "--vessel",
+        required=True,
+        help="Target vessel: agy | grok | opencode | codex | deepseek (aliases: dsh, deepseek-harness)",
+    )
     parser.add_argument("--dest", required=True, help="Destination skills directory")
     parser.add_argument(
         "--mode",

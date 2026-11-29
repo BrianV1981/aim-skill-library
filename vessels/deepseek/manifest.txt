@@ -1,0 +1,18 @@
+# Install into: $DSH_HOME/skills (default ~/.dsh/skills) or <project>/.dsh/skills/
+# DeepSeek Harness Desktop/CLI (`dsh`) scans <root>/<id>/SKILL.md directly — no compile step.
+# Slash gestures work: DSH maps /aim-handoff to a user-invocable skill named aim-handoff.
+# Excluded by design: aim-grok-context (grok-only), aim-rename-session (agy SQLite internals),
+# aim-bwrap-forge (Linux bwrap + tmux only; add it manually on POSIX hosts).
+aim-mail
+aim-communicate
+aim-calc
+aim-memory-search
+aim-list-sessions
+aim-export-cartridge
+aim-memory-wiki
+aim-handoff
+aim-sessions
+aim-audit
+aim-mega-guide
+aim-mega-article
+aim-dsh-context
