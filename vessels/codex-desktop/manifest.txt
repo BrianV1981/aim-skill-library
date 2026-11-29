@@ -1,0 +1,17 @@
+# Install into: %USERPROFILE%\.codex\skills ($HOME\.codex\skills, user-global /skills catalog)
+# or project-local: <project>\.codex\skills / <project>\.agents\skills
+# OpenAI Codex Desktop on Windows 11 (ChatGPT.exe / MSIX OpenAI.Codex) loads <root>\<id>\SKILL.md
+# directly (invoke with $aim-<name> or /skills; preserve internal .system\ directory).
+# Excluded by design: aim-bwrap-forge (Linux kernel sandbox + terminal multiplexer only),
+# aim-grok-context (grok-only), aim-rename-session (AGY CLI SQLite internals).
+aim-mail
+aim-communicate
+aim-calc
+aim-memory-search
+aim-list-sessions
+aim-export-cartridge
+aim-memory-wiki
+aim-handoff
+aim-sessions
+aim-audit
+aim-codex-context

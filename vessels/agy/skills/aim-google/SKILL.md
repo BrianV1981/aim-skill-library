@@ -34,4 +34,4 @@ wsl bash -c "AIM_GOOGLE_KEYRING_PASSWORD='\$PASSWORD' ~/go/bin/aim-google --no-i
 
 ## Troubleshooting
 If a command fails with an `invalid_grant` error, it means the Google OAuth token has expired. You must instruct the user to run the authentication command manually in their WSL terminal so they can click the browser link:
-`AIM_GOOGLE_KEYRING_PASSWORD="<password>" ~/go/bin/aim-google auth add brianv1981@gmail.com`
+`AIM_GOOGLE_KEYRING_PASSWORD="<password>" ~/go/bin/aim-google auth add you@example.com`

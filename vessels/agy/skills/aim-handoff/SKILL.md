@@ -44,10 +44,10 @@ Before touching `HANDOFF.md`, you MUST inspect `memory-wiki/log.md`:
 ## 2. Gold-standard template (numbered sections)
 
 Canonical shape: gold-standard Engineering Handoff with numbered sections **0–9**
-(LeadDeed-style `HANDOFF.md` when that project uses it; otherwise `HANDOFF.md`).
+(using the project's existing handoff filename if present; otherwise `HANDOFF.md`).
 
 When instructed to prepare a handoff, generate or **update** a structured markdown file
-(e.g. `HANDOFF.md` or project-specific `HANDOFF.md`) with **all** of the following
+(e.g. `HANDOFF.md`) with **all** of the following
 sections. Mission-specific titles may specialize (e.g. “MODULE-BY-MODULE ANALYSIS FOR #173”)
 but the **numbers and roles must remain**:
 
@@ -57,7 +57,7 @@ but the **numbers and roles must remain**:
 > **Updated:** [Timestamp]
 > **Updated by:** [Session / vessel id]
 > **Priority Mission:** [One-line goal]
-> **Operator:** Brian Vasquez (`@BrianV1981` / `brianv1981@gmail.com` — or project-specific: `bvasquez@leaddeeds.com`, `bvasquez@ayrianna.com`, `bvasquez@skorbane.com`; never invent an email)
+> **Operator:** [Operator Name] (`@github-handle` / `operator@example.com` — use configured project contact; never invent an email)
 
 ---
 
@@ -128,7 +128,7 @@ Expand freely; this is where complexity lives so §2 stays scannable.)*
 
 ### Section count note
 The gold standard is **sections 0–9** (ten numbered blocks), matching `HANDOFF.md`.
-Older drafts used a shorter 0–6 skeleton; **prefer 0–9** for full coherence with LeadDeed handoffs.
+Older drafts used a shorter 0–6 skeleton; **prefer 0–9** for full cross-session coherence.
 Do not drop §3–§4 or §7 when the mission is non-trivial.
 
 ---
@@ -151,10 +151,9 @@ Only if the Operator asks you to spawn the next agent:
 3. `tmux new-session -d -s "$NEW" "grok"` (or `agy` / `opencode` as appropriate)
 4. Load handoff into buffer and paste (not long `send-keys` novels):
    - `tmux set-buffer "$(cat /abs/path/HANDOFF.md)"`
-   - `tmux paste-buffer -p -t "$NEW"`
-5. Submit:
-   - **Grok / OpenCode:** `tmux send-keys -t "$NEW" Enter` only
-   - **AGY:** `Escape` then `Enter` (separate calls)
+   - `tmux paste-buffer -p -t "=$NEW:"`
+5. Submit in a separate call (`Enter` only):
+   - `tmux send-keys -t "=$NEW:" Enter`
 6. Use A-Mail (`aim-mail` / `amail`) when messaging an *existing* peer session (never raw `tmux send-keys` or standalone `tmux` paste scripts).
 7. Report `tmux attach -t <new>` to Operator; witty goodbye optional.
 

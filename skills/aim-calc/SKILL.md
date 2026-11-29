@@ -15,17 +15,37 @@ Evaluates deterministic Python expressions; keeps variables across calls; suppor
 
 From a context where the skill is installed (pick the path for your vessel):
 
+**POSIX (`bash` — Linux, WSL2, macOS):**
+
 ```bash
 # library checkout (before install)
-python skills/aim-calc/scripts/aim_calc.py "<expression>"
+python3 skills/aim-calc/scripts/aim_calc.py "<expression>"
 
 # after vessel install — Grok
-python "$PROJECT_ROOT/.grok/skills/aim-calc/scripts/aim_calc.py" "<expression>"
+python3 "$PROJECT_ROOT/.grok/skills/aim-calc/scripts/aim_calc.py" "<expression>"
 # or user-global: ~/.grok/skills/aim-calc/scripts/aim_calc.py
 
 # after vessel install — AGY / Antigravity
-python "$PROJECT_ROOT/.gemini/skills/aim-calc/scripts/aim_calc.py" "<expression>"
+python3 "$PROJECT_ROOT/.gemini/skills/aim-calc/scripts/aim_calc.py" "<expression>"
+
+# after vessel install — Codex CLI / shared .agents
+python3 "$PROJECT_ROOT/.agents/skills/aim-calc/scripts/aim_calc.py" "<expression>"
 ```
+
+**Windows (`PowerShell` — Codex Desktop, DSH, AGY, OpenCode):**
+
+```powershell
+# Codex Desktop user-global (%USERPROFILE%\.codex\skills) or project (.codex/skills | .agents/skills)
+python "$HOME\.codex\skills\aim-calc\scripts\aim_calc.py" "<expression>"
+python ".\.codex\skills\aim-calc\scripts\aim_calc.py" "<expression>"
+python ".\.agents\skills\aim-calc\scripts\aim_calc.py" "<expression>"
+
+# DeepSeek Harness (dsh) / Antigravity 2.0
+python "$HOME\.dsh\skills\aim-calc\scripts\aim_calc.py" "<expression>"
+python "$HOME\.gemini\config\skills\aim-calc\scripts\aim_calc.py" "<expression>"
+```
+
+*(On Windows, use `python` or `py -3` — never invoke bare `python3`, which hits the Microsoft Store stub `rc=9009`.)*
 
 Optional dependency: `pint` for unit-aware math (`u`). Output is JSON (success/error, values, messages).
 

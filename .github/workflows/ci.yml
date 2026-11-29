@@ -43,3 +43,35 @@ jobs:
       - name: Run Compatibility & Security Test Suite
         run: |
           python -m unittest discover -s tests -v
+
+      - name: Smoke scripts/install.ps1 on Windows (pwsh + Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tmpRoot = Join-Path $env:RUNNER_TEMP "aim-skill-ps1-smoke"
+          if (Test-Path $tmpRoot) { Remove-Item -Recurse -Force $tmpRoot }
+          $destPwsh = Join-Path $tmpRoot "pwsh-codex"
+          $destPs51 = Join-Path $tmpRoot "ps51-codex"
+          $projDir  = Join-Path $tmpRoot "proj-scope"
+          New-Item -ItemType Directory -Force -Path (Join-Path $destPwsh ".system"), (Join-Path $destPwsh "aim-bwrap-forge"), $projDir | Out-Null
+          Set-Content -Path (Join-Path $destPwsh ".system\keep.txt") -Value "ok"
+          Set-Content -Path (Join-Path $destPwsh "aim-bwrap-forge\SKILL.md") -Value "stale"
+
+          & pwsh -NoProfile -NonInteractive -File scripts/install.ps1 -Vessel codex-desktop -Dest $destPwsh -Mode copy
+          if ($LASTEXITCODE -ne 0) { throw "pwsh install.ps1 failed ($LASTEXITCODE)" }
+          if (-not (Test-Path (Join-Path $destPwsh "aim-codex-context\SKILL.md"))) { throw "missing aim-codex-context in pwsh install" }
+          if (-not (Test-Path (Join-Path $destPwsh ".system\keep.txt"))) { throw ".system was not preserved" }
+          if (Test-Path (Join-Path $destPwsh "aim-bwrap-forge")) { throw "aim-bwrap-forge was not cleaned" }
+
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install.ps1 -Vessel codex-desktop -Dest $destPs51 -Mode copy
+          if ($LASTEXITCODE -ne 0) { throw "Windows PowerShell 5.1 install.ps1 failed ($LASTEXITCODE)" }
+          if (-not (Test-Path (Join-Path $destPs51 "aim-handoff\SKILL.md"))) { throw "missing aim-handoff in ps5.1 install" }
+
+          Push-Location $projDir
+          try {
+            & pwsh -NoProfile -NonInteractive -File (Join-Path $env:GITHUB_WORKSPACE "scripts\install.ps1") -Vessel codex-desktop -Scope Project -Mode copy
+            if ($LASTEXITCODE -ne 0) { throw "pwsh -Scope Project failed ($LASTEXITCODE)" }
+            if (-not (Test-Path (Join-Path $projDir ".agents\skills\aim-codex-context\SKILL.md"))) { throw "missing .agents\skills\aim-codex-context" }
+          } finally {
+            Pop-Location
+          }
