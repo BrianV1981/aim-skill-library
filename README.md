@@ -80,6 +80,9 @@ cd "$HOME\aim-skill-library"
 .\scripts\install.ps1 -Vessel grok -Dest "$HOME\.grok\skills"
 .\scripts\install.ps1 -Vessel opencode -Dest "$HOME\.config\opencode\skills"
 .\scripts\install.ps1 -Vessel codex -Dest "$HOME\.agents\skills"
+
+# DeepSeek Harness (dsh)
+.\scripts\install.ps1 -Vessel deepseek -Dest "$HOME\.dsh\skills"
 ```
 
 Cross-platform Python entrypoint (`python3 scripts/install.py --vessel <cli> --dest <dir> --mode auto|symlink|copy`) is also available on all OSes. Ensure the host CLI scans that skills directory.
@@ -229,8 +232,31 @@ tests/test_skill_compat.py   # portability + install smoke
 | **grok** | Grok CLI | `<project>/.grok/skills/` or `~/.grok/skills/` |
 | **opencode** | OpenCode | `~/.config/opencode/skills/` (global, recommended) or `<project>/.opencode/skills/` (+ sibling `commands/*.md` slash wrappers) |
 | **codex** | Codex CLI | Greenfield vessel + overlays (`~/.agents/skills/` or `<project>/.agents/skills/`) |
+| **deepseek** | DeepSeek Harness Desktop/CLI (`dsh`) | `$DSH_HOME/skills` (default `~/.dsh/skills/`) or `<project>/.dsh/skills/` (project overrides win) |
 
 > **OpenCode Skills vs. Slash Commands:** OpenCode loads `SKILL.md` files (`~/.config/opencode/skills/` or `.opencode/skills/`, inspectable via `opencode debug skill`) separately from `/` TUI slash commands (`~/.config/opencode/commands/*.md` or `.opencode/commands/*.md`). Running `install.sh` / `install.ps1` / `install.py` with `--vessel opencode` automatically generates thin `/aim-*` command wrappers (plus `/aim <skill-id>`) in the sibling `commands/` directory for all skills in `<dest>` so `/aim-handoff`, `/aim-memory-wiki`, `/aim-mail`, etc. work directly in OpenCode's `/` menu. Note that `~/.config/opencode/` is OpenCode's global config root (`opencode debug paths`), distinct from the `~/.opencode/` binary install directory.
+
+### DeepSeek Harness (`dsh`)
+
+DSH reads `SKILL.md` directly — installing is copying directories; no compile or registration step.
+
+| What | Where / how |
+|------|-------------|
+| **User-global root** | `$DSH_HOME/skills` (default `~/.dsh/skills`) |
+| **Project override root** | `<project>/.dsh/skills` — shadows the user-global copy for that workspace |
+| **Slash gestures** | Native: `/aim-handoff` resolves to the `aim-handoff` skill and injects it. No `commands/*.md` wrappers needed. |
+| **Frontmatter** | `name` (kebab-case) + `description` required; extra keys ignored; `user-invocable: false` hides a skill from `/`. |
+| **Symlinks** | Followed by the loader; Windows still defaults to `copy` (no Developer Mode needed). |
+| **Pack exclusions** | `aim-grok-context` (Grok-only), `aim-rename-session` (AGY SQLite), `aim-bwrap-forge` (Linux `bwrap`/`tmux`). |
+
+The pack also ships **`aim-dsh-context`** (`vessels/deepseek/skills/`), which maps AGY/Grok tool names to DSH's `read` / `write` / `edit` / `pwsh` / `grep` / `glob`, documents the `subagent` + background-job pattern that replaces `tmux`, and explains the `search_lancedb` MCP gap.
+
+```bash
+# POSIX
+./scripts/install.sh --vessel deepseek --dest "${DSH_HOME:-$HOME/.dsh}/skills" --mode symlink
+# Windows
+.\scripts\install.ps1 -Vessel deepseek -Dest "$HOME\.dsh\skills"
+```
 
 ---
 

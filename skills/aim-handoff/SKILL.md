@@ -158,6 +158,12 @@ Only if the Operator asks you to spawn the next agent:
 6. Use A-Mail (`aim-mail` / `amail`) when messaging an *existing* peer session (never raw `tmux send-keys` or standalone `tmux` paste scripts).
 7. Report `tmux attach -t <new>` to Operator; witty goodbye optional.
 
+**DeepSeek Harness (`dsh`) / native Windows — no `tmux`:** do not attempt steps 1–6.
+Instead: leave the updated `HANDOFF.md` at the repo root, then either (a) tell the
+Operator to open a fresh DSH session with "read HANDOFF.md and continue", or
+(b) spawn a `subagent` whose prompt is the handoff path and the next-step queue.
+Use `aim-mail` (`amail`) when a peer session is already running.
+
 ---
 
 ## 5. Slash / triggers

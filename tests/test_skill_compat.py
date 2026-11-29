@@ -258,7 +258,7 @@ class TestBwrapForgeNotStub(unittest.TestCase):
 
 class TestRegistryAndManifests(unittest.TestCase):
     def test_manifest_skills_exist_on_disk(self):
-        for vessel in ("agy", "grok", "opencode", "codex"):
+        for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
             for sid in manifest_ids(vessel):
                 exists = (SKILLS / sid).is_dir() or (VESSELS / vessel / "skills" / sid).is_dir()
                 self.assertTrue(
@@ -286,7 +286,7 @@ class TestRegistryAndManifests(unittest.TestCase):
             vessels = set(meta.get("vessels") or [])
             self.assertTrue(vessels, f"{sid}: registry vessels empty")
 
-        for vessel in ("agy", "grok", "opencode", "codex"):
+        for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
             for sid in manifest_ids(vessel):
                 if (SKILLS / sid).is_dir():
                     self.assertIn(sid, library, f"{vessel} manifest skill not in registry: {sid}")
@@ -363,7 +363,7 @@ class TestInstallSmoke(unittest.TestCase):
         self.assertIn("install.py", install_ps1.read_text(encoding="utf-8"))
 
         with tempfile.TemporaryDirectory() as tmp:
-            for vessel in ("agy", "grok", "opencode", "codex"):
+            for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
                 dest = Path(tmp) / f"py-{vessel}"
                 proc = subprocess.run(
                     [sys.executable, str(install_py), "--vessel", vessel, "--dest", str(dest), "--mode", "copy"],
@@ -462,6 +462,58 @@ class TestInstallSmoke(unittest.TestCase):
         self.assertIn(".config/opencode/commands", readme)
         self.assertIn(".config/opencode/skills", compat)
         self.assertIn(".config/opencode/skills", manifest)
+
+
+class TestDeepSeekVessel(unittest.TestCase):
+    """DeepSeek Harness (dsh) vessel: pack contents, alias, docs, and skill contract."""
+
+    def test_dsh_context_skill_is_valid_and_dsh_specific(self):
+        d = VESSELS / "deepseek" / "skills" / "aim-dsh-context"
+        text = (d / "SKILL.md").read_text(encoding="utf-8")
+        fm = parse_frontmatter(text)
+        self.assertEqual(fm.get("name"), "aim-dsh-context")
+        self.assertEqual(d.name, str(fm.get("name")), "override dir must equal frontmatter name")
+        for token in (".dsh/skills", "user-invocable", "subagent", "search_lancedb", "pwsh"):
+            self.assertIn(token, text, f"aim-dsh-context missing DSH fact: {token}")
+
+    def test_deepseek_manifest_is_cross_platform_pack(self):
+        ids = manifest_ids("deepseek")
+        self.assertIn("aim-handoff", ids)
+        self.assertIn("aim-dsh-context", ids)
+        for excluded in ("aim-grok-context", "aim-rename-session", "aim-bwrap-forge"):
+            self.assertNotIn(excluded, ids, f"{excluded} must not ship in the DSH pack")
+        for sid in ids:
+            self.assertTrue(
+                (SKILLS / sid).is_dir() or (VESSELS / "deepseek" / "skills" / sid).is_dir(),
+                f"deepseek manifest lists {sid} but no skill body exists",
+            )
+
+    def test_dsh_alias_resolves_to_deepseek(self):
+        import sys
+
+        scripts_dir = str(ROOT / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import install as install_mod
+
+        self.assertEqual(install_mod.normalize_vessel("dsh"), "deepseek")
+        self.assertEqual(install_mod.normalize_vessel("DeepSeek"), "deepseek")
+        self.assertEqual(install_mod.normalize_vessel("agy"), "agy")
+
+    def test_installers_accept_deepseek(self):
+        ps1 = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+        sh = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('"deepseek"', ps1)
+        self.assertIn("deepseek", sh)
+        self.assertIn("deepseek", (ROOT / "scripts" / "install.py").read_text(encoding="utf-8"))
+
+    def test_docs_document_dsh_roots(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        compat = (ROOT / "docs" / "VESSEL_DUAL_COMPAT.md").read_text(encoding="utf-8")
+        for token in (".dsh/skills", "$DSH_HOME", "aim-dsh-context"):
+            self.assertIn(token, readme)
+        self.assertIn("DeepSeek", compat)
+        self.assertIn(".dsh/skills", compat)
 
 
 class TestPolicyDoc(unittest.TestCase):

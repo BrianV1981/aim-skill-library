@@ -9,55 +9,55 @@ skills:
     type: library
     description: Canonical A-Mail (amail / aim-mail) cross-OS inter-agent communication & wake dispatch via aim-mailbox
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-communicate
     type: library
     description: Deprecated redirect stub to aim-mail (A-Mail); retained for one transition cycle
     status: deprecated
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-calc
     type: library
     description: Stateful scientific calculator (no mental math)
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-memory-search
     type: library
     description: Engram / hybrid search via ./aim
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-list-sessions
     type: library
     description: List indexed knowledge / recent work via ./aim map
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-export-cartridge
     type: library
     description: Export Engram/DataJack cartridge
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-memory-wiki
     type: library
     description: Interactive active-memory ingest into memory-wiki/ (session synthesis). Canonical name for all vessels — not aim-wiki.
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-handoff
     type: library
     description: Ephemeral Engineering Handoff (gold-standard sections 0–9) + optional tmux baton pass
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-sessions
     type: library
     description: Project-scoped session notebook (NotebookLM for sessions) via ./aim sessions and ./aim search-sessions
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
   - id: aim-rename-session
     type: library
@@ -81,19 +81,19 @@ skills:
     type: library
     description: Single-source Mega Guide / SOP pipeline from long-form video transcript
     status: active
-    vessels: [agy, grok, opencode]
+    vessels: [agy, grok, opencode, deepseek]
 
   - id: aim-mega-article
     type: library
     description: Multi-source B2B Mega Article pipeline (3-5 videos, inline empirical citations, 3 graphics, Day-Zero Intercept)
     status: active
-    vessels: [agy, grok, opencode]
+    vessels: [agy, grok, opencode, deepseek]
 
   - id: aim-audit
     type: library
     description: Evolving product-truth audit (living AUDIT_<SLUG>.md, update in place)
     status: active
-    vessels: [agy, grok, opencode, codex]
+    vessels: [agy, grok, opencode, codex, deepseek]
 
 companions:
   - id: aim-browser-suite
