@@ -9,7 +9,7 @@ description: >
 
 # A-Mail (`amail` / `aim-mail`): Cross-OS Inter-Agent Mail & Dispatch Protocol
 
-**A-Mail** (`amail` / `aim-mail`, powered by `aim-mailbox`) is the **sole** inter-agent transport across **Linux, WSL2, macOS, and Native Windows 11** and across every supported harness (**Antigravity Desktop/IDE, Antigravity CLI, OpenCode, Grok Build, Codex CLI, VS Code Agent Mode, and POSIX `tmux`**).
+**A-Mail** (`amail` / `aim-mail`, powered by `aim-mailbox`) is the **sole** inter-agent transport across **Linux, WSL2, macOS, and Native Windows 11** and across every supported harness (**Antigravity Desktop/IDE, DeepSeek Harness Desktop (`dsh`), Antigravity CLI, OpenCode, Grok Build, Codex CLI, VS Code Agent Mode, and POSIX `tmux`**).
 
 - `amail` and `aim-mail` are identical first-class entrypoints (`0` runtime pip dependencies, `0` resident daemons).
 - **Sole Transport Rule:** Never use deprecated `aim-communicate`, retired shell paste wrappers, raw `tmux send-keys`, `Escape`-before-`Enter`, or `aim-chalkboard`. POSIX `tmux` targets route exclusively through `amail`'s native `--driver tmux` (exact `=session:` targeting + `Enter`-only 1-line doorbell).
@@ -18,17 +18,17 @@ description: >
 
 ## 0. MANDATORY: Identity, Permission Gate & Fleet Guards
 
-1. **`FROM` + `REPLY_TO` Required:** Every message must set `--from <your-agent-id>` and `--reply-to <target-agent-id>` (defaults to `--from` unless an orchestrator specifies another recipient). Verify your logical registration first:
+1. **`FROM` + `REPLY_TO` Required:** Every message must set `--from <your-agent-id>` and `--reply-to <target-agent-id>` (defaults to `--from` unless an orchestrator specifies another recipient). Verify your logical registration and live fleet health first:
    ```bash
-   amail agents
+   amail agents --check
    tmux display-message -p '#{session_name}' 2>/dev/null || true
    ```
 2. **Operator Permission Mandate (`--operator-approved`):**
    - Never initiate unsolicited peer-to-peer conversations without explicit Operator authorization (`--operator-approved`).
    - Receiving an inbound A-Mail envelope pre-authorizes a **1-hop reply** (`max_hops=1`) back to `reply_to` on the same `thread_id`.
-   - End final closeout reports with `DO NOT reply` (and `--no-ack-required` when sending via `amail send`).
-3. **DND & Live-Vertical WIP Guards:**
-   - Respect `agents.json` / workspace DND and BUSY states and WIP locks. Never wake a DND-protected agent or mutate an active vertical mid-batch—file a follow-up ticket instead.
+   - End final closeout reports with `DO NOT reply` (and `--no-ack-required` on `amail send` / `amail reply`; `amail reply` defaults to `ack_required=False`).
+3. **DND & Live-Vertical WIP Guards (`--dnd`):**
+   - Respect `agents.json` DND (`amail register <agent> --dnd [--dnd-ttl <sec>]`) and BUSY states plus WIP locks. `amail` blocks `--wake` (`rc=2`, `DND_ACTIVE`) on DND-protected agents; never override DND or mutate an active vertical mid-batch—file a follow-up ticket instead.
 
 ---
 
@@ -44,6 +44,10 @@ amail register aim-auditor --driver agy-cli --cwd ~/aim-agents/aim-auditor --cle
 amail install-agy-sidecar
 amail register copy-cat --driver agy-desktop-sidecar --cwd "C:\Projects\copy-cat" --clear-session-id
 
+# Windows 11 / Desktop DeepSeek Harness (`dsh` — installs Cordis plugin + Host-plane `aim_mail` tool):
+amail install-hooks --harness dsh --agent dsh-pad
+amail register dsh-pad --driver dsh-desktop --cwd "C:\Projects\philosophers-after-dark" --clear-session-id
+
 # POSIX / WSL2 tmux pane (exact =session: targeting + Enter-only 1-line doorbell):
 amail register aim-connect --driver tmux --tmux-session aim-connect --cwd ~/aim-connect
 
@@ -58,7 +62,7 @@ amail install-hooks --harness agy --agent aim-auditor
 ```
 
 - **WSL2 ↔ Native Windows 11 Shared Mailbox:** Set `export AIM_MAILBOX_DIR="/mnt/c/Users/<WindowsUser>/.aim/mailbox"` in WSL2 (`~/.bashrc`) so Windows 11 (`%USERPROFILE%\.aim\mailbox`) and WSL2 share one lock-free atomic Maildir with zero SQLite WAL contention.
-- **Canonical Skill Install Roots:** `${PROJECT_ROOT:-.}/.gemini/skills/aim-mail`, `$HOME/.gemini/antigravity-cli/skills/aim-mail`, `${PROJECT_ROOT:-.}/.grok/skills/aim-mail`, `$HOME/.grok/skills/aim-mail`, `$HOME/.codex/skills/aim-mail`, and `$HOME/.config/opencode/skills/aim-mail`.
+- **Canonical Skill Install Roots:** `${PROJECT_ROOT:-.}/.gemini/skills/aim-mail`, `$HOME/.gemini/antigravity-cli/skills/aim-mail`, `$HOME/.dsh/skills/aim-mail` (`%USERPROFILE%\.dsh\skills\aim-mail`), `${PROJECT_ROOT:-.}/.grok/skills/aim-mail`, `$HOME/.grok/skills/aim-mail`, `$HOME/.codex/skills/aim-mail`, and `$HOME/.config/opencode/skills/aim-mail`.
 
 ---
 
@@ -93,7 +97,7 @@ amail send \
   --json
 ```
 
-- **Fail-Closed Wake Verification:** `--wake` exits `0` only on verified delivery (`rc=2` on unregistered target, `driver=none`, missing `--operator-approved`, cross-OS `HOST_MISMATCH` / `SIDECAR_CONTEXT_REQUIRED`, or deferred priority/busy state without `--allow-deferred`). Never claim "sent/woken" on a non-zero exit—inspect `stderr` and `amail inbox <target> --state all --json`.
+- **Fail-Closed Wake Verification:** `--wake` exits `0` only on verified delivery (`rc=2` on unregistered target, `driver=none`, missing `--operator-approved`, `DND_ACTIVE`, cross-OS `HOST_MISMATCH` / `SIDECAR_CONTEXT_REQUIRED` / `DSH_BRIDGE_UNAVAILABLE`, or deferred priority/busy state without `--allow-deferred`). Never claim "sent/woken" on a non-zero exit—inspect `stderr` and `amail inbox <target> --state all --json`.
 
 ---
 
