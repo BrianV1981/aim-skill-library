@@ -3,14 +3,17 @@
 Skill library compatibility tests (TDD).
 
 Guards:
-- Grok vessel pack is installable and frontmatter-valid
-- AGY vessel pack remains installable
-- No machine-local absolute home paths in skill bodies
-- Dual-vessel skills document both Grok and AGY tools where required
-- Registry/manifest/disk consistency for library skills
+- Grok, AGY, OpenCode, Codex CLI, Codex Desktop (Windows 11), and DeepSeek (`dsh`) packs are installable and frontmatter-valid
+- No machine-local absolute home paths, personal emails, or private brand slugs in tracked files
+- No retired `Escape`-before-`Enter` instructions in `aim-handoff` or skill bodies
+- No forbidden POSIX-only constructs (`bwrap`, `tmux`, `/bin/bash`, `./aim`) in `vessels/codex-desktop` skill overrides
+- Dual-vessel skills document host tools and dual-OS (`./aim` + `.\aim.cmd` / `joshua_os`) paths
+- Registry/manifest/disk/README consistency for library skills
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -29,13 +32,27 @@ VESSELS = ROOT / "vessels"
 REGISTRY = ROOT / "registry" / "skills.yaml"
 INSTALL = ROOT / "scripts" / "install.sh"
 
+ALL_VESSELS = ("agy", "grok", "opencode", "codex", "codex-desktop", "deepseek")
+
 HOME_ABS_RE = re.compile(r"/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+")
 NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$")
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n", re.S)
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
 
-# Skills that must document both hosts' file/image tools (dual body strategy).
-DUAL_FILE_EDIT_SKILLS = {"aim-memory-wiki"}
-DUAL_IMAGE_SKILLS = {"aim-mega-guide"}
+# SHA-256 digests of private vertical/personal handles (hashed so this file stays 100% public-clean).
+BLOCKED_TOKEN_SHA256 = frozenset(
+    {
+        "b79fafb507b743632970498f59e2571be5919bcfa3043b307a051ddf313d529d",
+        "88f0113407c40ac3db17a94c955410a7edcbc0b3c795ca5617c6e60f0675fad7",
+        "4b423892acbca69f60468015068e6d64f63d51ab20a87d33234da1d3a213bd3f",
+        "dc7acf07352d8aa04a8e5979afded5bfbecb169a309cdf0adb6fcf97940610b4",
+        "e8ce7f3ce82e7995540d77a86c6643363f3ce2a431d55265fef01fa957eacae6",
+        "066b71c3eea054d13aca39883ee2c6bdc4b37eda3ce318c45533f38b4488b9e8",
+        "24eedf0a7290e8a71e1d726a53e316e30eeb99096e8ae03325909b5ed2c52883",
+        "80dae1dfc5c2ed26cc63c3d2ff9db38961a9d3ec46a4392ff268459d146beb73",
+        "c042c37d9ec08c6b5c8e09376ea0404d8a081fd83e8dbe24aa7e7432a651f40e",
+    }
+)
 
 GROK_FILE_TOOLS = ("search_replace", "write")
 AGY_FILE_TOOLS = (
@@ -44,7 +61,6 @@ AGY_FILE_TOOLS = (
     "multi_replace_file_content",
 )
 GROK_IMAGE_TOOLS = ("image_gen",)
-# AGY / other hosts may use generate_image; keep if present for dual docs.
 AGY_IMAGE_TOOLS = ("generate_image",)
 
 
@@ -68,12 +84,37 @@ def skill_dirs() -> list[Path]:
     return sorted(p for p in SKILLS.iterdir() if p.is_dir())
 
 
+def tracked_repo_files() -> list[Path]:
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z"],
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            out: list[Path] = []
+            for raw_rel in proc.stdout.decode("utf-8", errors="ignore").split("\0"):
+                if raw_rel:
+                    p = ROOT / raw_rel
+                    if p.is_file():
+                        out.append(p)
+            if out:
+                return out
+    return [
+        p
+        for p in ROOT.rglob("*")
+        if p.is_file()
+        and ".git" not in p.parts
+        and "workspace" not in p.parts
+        and "__pycache__" not in p.parts
+    ]
+
+
 def parse_frontmatter(text: str) -> dict:
     m = FRONTMATTER_RE.match(text)
     if not m:
         raise AssertionError("missing YAML frontmatter")
     if yaml is None:
-        # Minimal fallback: name + description presence
         body = m.group(1)
         name_m = re.search(r"^name:\s*(.+)$", body, re.M)
         desc_m = re.search(r"^description:\s*", body, re.M)
@@ -91,7 +132,7 @@ def parse_frontmatter(text: str) -> dict:
 def manifest_ids(vessel: str) -> list[str]:
     path = VESSELS / vessel / "manifest.txt"
     ids: list[str] = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -100,7 +141,7 @@ def manifest_ids(vessel: str) -> list[str]:
 
 
 def load_registry() -> dict:
-    text = REGISTRY.read_text()
+    text = REGISTRY.read_text(encoding="utf-8")
     if yaml is None:
         raise unittest.SkipTest("PyYAML required for registry tests")
     return yaml.safe_load(text)
@@ -119,7 +160,6 @@ class TestFrontmatterAndLayout(unittest.TestCase):
             self.assertTrue(name, f"{d.name}: missing name")
             self.assertTrue(desc, f"{d.name}: missing description")
             self.assertRegex(str(name), NAME_RE, f"{d.name}: invalid name {name!r}")
-            # Directory name should match skill name (no .skill suffix dirs).
             self.assertEqual(
                 d.name,
                 str(name),
@@ -129,26 +169,90 @@ class TestFrontmatterAndLayout(unittest.TestCase):
 
     def test_no_machine_absolute_home_paths(self):
         offenders: list[str] = []
-        check_roots = [*skill_dirs(), VESSELS]
-        for skill_dir in check_roots:
-            for path in skill_dir.rglob("*"):
+        check_roots = [*skill_dirs(), VESSELS, ROOT / "docs", ROOT / "scripts"]
+        for root_entry in check_roots:
+            for path in root_entry.rglob("*"):
                 if not path.is_file():
                     continue
-                if path.suffix not in {".md", ".sh", ".py", ".txt", ".yaml", ".yml"}:
+                if path.suffix not in {".md", ".sh", ".ps1", ".py", ".txt", ".yaml", ".yml"}:
                     continue
                 if "__pycache__" in path.parts:
                     continue
                 text = path.read_text(encoding="utf-8", errors="replace")
                 for i, line in enumerate(text.splitlines(), 1):
-                    # Allow example placeholders that are clearly non-machine
-                    if re.search(r"/home/user\b|/home/YOU\b|/Users/you\b", line, re.I):
+                    if re.search(r"/home/<user>|/home/user\b|/home/YOU\b|/Users/you\b|<WindowsUser>|C:\\Users\\<user>", line, re.I):
                         continue
                     if HOME_ABS_RE.search(line) or re.search(r"C:\\Users\\[A-Za-z0-9._-]+", line):
                         offenders.append(f"{path.relative_to(ROOT)}:{i}: {line.strip()}")
+        readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
+        for i, line in enumerate(readme_txt.splitlines(), 1):
+            if re.search(r"/home/<user>|/home/user\b|/home/YOU\b|/Users/you\b|<WindowsUser>|C:\\Users\\<user>", line, re.I):
+                continue
+            if HOME_ABS_RE.search(line) or re.search(r"C:\\Users\\[A-Za-z0-9._-]+", line):
+                offenders.append(f"README.md:{i}: {line.strip()}")
         self.assertEqual(
             offenders,
             [],
             "machine-local absolute home paths forbidden:\n" + "\n".join(offenders),
+        )
+
+
+class TestRedactionAndAntiPatterns(unittest.TestCase):
+    """SKIL-005 guards: zero retired Escape-before-Enter and zero personal/private-brand leaks."""
+
+    def test_no_retired_escape_before_enter_in_handoff_or_skills(self):
+        handoff_files = [
+            SKILLS / "aim-handoff" / "SKILL.md",
+            VESSELS / "agy" / "skills" / "aim-handoff" / "SKILL.md",
+            VESSELS / "codex" / "skills" / "aim-handoff" / "SKILL.md",
+            VESSELS / "codex-desktop" / "skills" / "aim-handoff" / "SKILL.md",
+            VESSELS / "grok" / "skills" / "aim-handoff" / "SKILL.md",
+            VESSELS / "opencode" / "skills" / "aim-handoff" / "SKILL.md",
+        ]
+        for hf in handoff_files:
+            self.assertTrue(hf.is_file(), f"missing expected handoff file: {hf.relative_to(ROOT)}")
+            body = hf.read_text(encoding="utf-8")
+            self.assertIsNone(
+                re.search(r"\bescape\b", body, re.I),
+                f"{hf.relative_to(ROOT)} still mentions retired Escape key",
+            )
+
+        for md_path in [*SKILLS.rglob("SKILL.md"), *VESSELS.rglob("SKILL.md")]:
+            body = md_path.read_text(encoding="utf-8")
+            self.assertIsNone(
+                re.search(r"escape\s*`?\s*then\s*`?enter", body, re.I),
+                f"{md_path.relative_to(ROOT)} instructs retired 'Escape then Enter'",
+            )
+
+    def test_no_personal_emails_or_private_vertical_brands(self):
+        allowed_email_domains = {"example.com", "example.org", "users.noreply.github.com"}
+        offenders: list[str] = []
+
+        for fpath in tracked_repo_files():
+            rel = str(fpath.relative_to(ROOT))
+            txt = fpath.read_text(encoding="utf-8", errors="ignore")
+
+            for m in EMAIL_RE.finditer(txt):
+                domain = m.group(1).lower()
+                if domain not in allowed_email_domains:
+                    offenders.append(f"{rel}: disallowed email domain '{domain}'")
+                    break
+
+            for tok in re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", txt):
+                low = tok.lower()
+                candidates = {low, *low.split("-")}
+                if any(
+                    hashlib.sha256(c.encode("utf-8")).hexdigest() in BLOCKED_TOKEN_SHA256
+                    for c in candidates
+                    if c
+                ):
+                    offenders.append(f"{rel}: blocked private slug/handle")
+                    break
+
+        self.assertEqual(
+            offenders,
+            [],
+            "unredacted personal emails or private slugs found:\n" + "\n".join(offenders),
         )
 
 
@@ -157,7 +261,6 @@ class TestDualVesselTools(unittest.TestCase):
         text = (SKILLS / "aim-memory-wiki" / "SKILL.md").read_text(encoding="utf-8")
         for tool in GROK_FILE_TOOLS:
             self.assertIn(tool, text, f"aim-memory-wiki missing Grok tool {tool}")
-        # Preserve AGY compatibility: at least one AGY tool must remain documented
         self.assertTrue(
             any(t in text for t in AGY_FILE_TOOLS),
             "aim-memory-wiki must still document AGY file tools",
@@ -169,7 +272,6 @@ class TestDualVesselTools(unittest.TestCase):
         text = path.read_text(encoding="utf-8")
         for tool in GROK_IMAGE_TOOLS:
             self.assertIn(tool, text, f"aim-mega-guide missing Grok image tool {tool}")
-        # Dual: keep or mention AGY/other generate_image when applicable
         self.assertTrue(
             any(t in text for t in AGY_IMAGE_TOOLS) or "vessel" in text.lower(),
             "aim-mega-guide should dual-document image tools or vessel table",
@@ -196,6 +298,7 @@ class TestDualVesselTools(unittest.TestCase):
         self.assertEqual(fm.get("name"), "aim-mail")
         self.assertIn(".grok/skills/aim-mail", text)
         self.assertIn(".gemini/skills/aim-mail", text)
+        self.assertIn(".codex/skills/aim-mail", text)
         for required_token in (
             "A-Mail",
             "amail send",
@@ -208,6 +311,8 @@ class TestDualVesselTools(unittest.TestCase):
             "install-agy-sidecar",
             "install-hooks",
             "--driver tmux",
+            "codex-desktop",
+            "mcp__aim_mail__aim_mail",
             "--operator-approved",
             "max_hops=1",
         ):
@@ -231,7 +336,6 @@ class TestDualVesselTools(unittest.TestCase):
         self.assertIn("amail", redirect_text)
         self.assertNotIn("tmux_send.sh", redirect_text)
 
-        # Ensure zero active tmux_send.sh or aim-communicate.md instructions across all skills & vessel overrides
         for md_path in [*SKILLS.rglob("SKILL.md"), *VESSELS.rglob("SKILL.md")]:
             body = md_path.read_text(encoding="utf-8")
             self.assertNotIn("tmux_send.sh", body, f"{md_path.relative_to(ROOT)} still references retired tmux_send.sh")
@@ -243,6 +347,23 @@ class TestDualVesselTools(unittest.TestCase):
         text = (SKILLS / "aim-calc" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(".grok/skills", text)
         self.assertIn(".gemini/skills", text)
+        self.assertIn(".codex\\skills", text)
+        self.assertIn(".agents/skills", text)
+
+    def test_dual_os_powershell_and_joshua_os_modernization(self):
+        sessions_txt = (SKILLS / "aim-sessions" / "SKILL.md").read_text(encoding="utf-8")
+        for token in ("./aim sessions", r".\aim.cmd sessions", r".\aim.cmd search-sessions", r".\aim.cmd recall"):
+            self.assertIn(token, sessions_txt)
+
+        export_txt = (SKILLS / "aim-export-cartridge" / "SKILL.md").read_text(encoding="utf-8")
+        for token in ("joshua_os", r"venv\Scripts\python.exe", "$env:TEMP", r".\aim.cmd"):
+            self.assertIn(token, export_txt)
+        self.assertNotIn("aim-agy_os", export_txt)
+
+        audit_txt = (SKILLS / "aim-audit" / "SKILL.md").read_text(encoding="utf-8")
+        for token in (r".\aim.cmd", "functions.apply_patch", "joshua_os"):
+            self.assertIn(token, audit_txt)
+        self.assertNotIn("aim-agy_os", audit_txt)
 
 
 class TestBwrapForgeNotStub(unittest.TestCase):
@@ -250,7 +371,6 @@ class TestBwrapForgeNotStub(unittest.TestCase):
         text = (SKILLS / "aim-bwrap-forge" / "SKILL.md").read_text(encoding="utf-8")
         self.assertNotIn("aim-joshua", text)
         self.assertNotIn("bwrap --unshare-all ...", text)
-        # Must include concrete bwrap invocation pieces
         self.assertIn("bwrap", text)
         self.assertIn("--unshare-all", text)
         self.assertIn("tmux", text)
@@ -258,7 +378,7 @@ class TestBwrapForgeNotStub(unittest.TestCase):
 
 class TestRegistryAndManifests(unittest.TestCase):
     def test_manifest_skills_exist_on_disk(self):
-        for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
+        for vessel in ALL_VESSELS:
             for sid in manifest_ids(vessel):
                 exists = (SKILLS / sid).is_dir() or (VESSELS / vessel / "skills" / sid).is_dir()
                 self.assertTrue(
@@ -274,7 +394,6 @@ class TestRegistryAndManifests(unittest.TestCase):
         companions = {
             s["id"]: s for s in reg.get("companions", [])
         }
-        # Every on-disk skill (except optional orphans we ban) must be registered
         on_disk = {d.name for d in skill_dirs()}
         self.assertEqual(
             on_disk - set(library.keys()),
@@ -286,7 +405,7 @@ class TestRegistryAndManifests(unittest.TestCase):
             vessels = set(meta.get("vessels") or [])
             self.assertTrue(vessels, f"{sid}: registry vessels empty")
 
-        for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
+        for vessel in ALL_VESSELS:
             for sid in manifest_ids(vessel):
                 if (SKILLS / sid).is_dir():
                     self.assertIn(sid, library, f"{vessel} manifest skill not in registry: {sid}")
@@ -300,6 +419,17 @@ class TestRegistryAndManifests(unittest.TestCase):
                         (VESSELS / vessel / "skills" / sid).is_dir() or sid in companions,
                         f"{vessel} manifest override {sid} missing from vessels/{vessel}/skills/",
                     )
+
+    def test_readme_library_table_covers_all_registered_skills_and_flagship(self):
+        reg = load_registry()
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for s in reg.get("skills", []):
+            if s.get("type") == "library":
+                sid = s["id"]
+                self.assertIn(f"**{sid}**", readme, f"README.md library table omits {sid} (#31)")
+        for token in ("deepseek", "codex-desktop", "aim-joshua", "$HOME\\.gemini\\config\\skills"):
+            self.assertIn(token, readme)
+        self.assertNotIn("Flagship engine: [aim-agy]", readme)
 
     def test_no_orphan_skill_suffix_dirs(self):
         bad = [d.name for d in skill_dirs() if d.name.endswith(".skill")]
@@ -334,8 +464,6 @@ class TestInstallSmoke(unittest.TestCase):
         return proc.stdout
 
     def test_install_grok_and_agy_no_skips(self):
-        import os
-
         if os.name == "nt" or not shutil.which("bash"):
             self.skipTest("POSIX bash required for scripts/install.sh")
         with tempfile.TemporaryDirectory() as tmp:
@@ -347,7 +475,6 @@ class TestInstallSmoke(unittest.TestCase):
                 self.assertTrue((grok_dest / sid / "SKILL.md").is_file(), sid)
             for sid in manifest_ids("agy"):
                 self.assertTrue((agy_dest / sid / "SKILL.md").is_file(), sid)
-            # AGY pack must not lose wiki dual tools after install copy
             wiki = (agy_dest / "aim-memory-wiki" / "SKILL.md").read_text(encoding="utf-8")
             self.assertTrue(any(t in wiki for t in AGY_FILE_TOOLS))
             self.assertTrue(any(t in wiki for t in GROK_FILE_TOOLS))
@@ -360,10 +487,14 @@ class TestInstallSmoke(unittest.TestCase):
         install_ps1 = ROOT / "scripts" / "install.ps1"
         self.assertTrue(install_py.is_file(), "scripts/install.py required for Windows/cross-platform installs")
         self.assertTrue(install_ps1.is_file(), "scripts/install.ps1 required for Windows PowerShell installs")
-        self.assertIn("install.py", install_ps1.read_text(encoding="utf-8"))
+        ps1_txt = install_ps1.read_text(encoding="utf-8")
+        self.assertIn("install.py", ps1_txt)
+        # Regression (#22): never array-splat @("-3") onto py.exe in PowerShell 5.1
+        self.assertNotIn("@prefixArgs", ps1_txt)
+        self.assertIn(r"$HOME\.gemini\config\skills", ps1_txt)
 
         with tempfile.TemporaryDirectory() as tmp:
-            for vessel in ("agy", "grok", "opencode", "codex", "deepseek"):
+            for vessel in ALL_VESSELS:
                 dest = Path(tmp) / f"py-{vessel}"
                 proc = subprocess.run(
                     [sys.executable, str(install_py), "--vessel", vessel, "--dest", str(dest), "--mode", "copy"],
@@ -376,7 +507,6 @@ class TestInstallSmoke(unittest.TestCase):
                 for sid in manifest_ids(vessel):
                     self.assertTrue((dest / sid / "SKILL.md").is_file(), f"{vessel} missing {sid}")
 
-            # Verify Windows unprivileged symlink OSError gracefully falls back to copy
             scripts_dir = str(ROOT / "scripts")
             if scripts_dir not in sys.path:
                 sys.path.insert(0, scripts_dir)
@@ -389,7 +519,6 @@ class TestInstallSmoke(unittest.TestCase):
                 self.assertTrue((fallback_dest / "aim-memory-wiki" / "SKILL.md").is_file())
 
     def test_opencode_install_generates_slash_command_wrappers_and_preserves_arguments(self):
-        import os
         import sys
 
         install_py = ROOT / "scripts" / "install.py"
@@ -398,8 +527,6 @@ class TestInstallSmoke(unittest.TestCase):
             skills_dest = oc_config / "skills"
             commands_dest = oc_config / "commands"
 
-            # Pre-seed a companion skill (e.g. aim-browser) and a user custom command to ensure
-            # companion skills get wrappers too while unrelated user commands are preserved.
             comp_dir = skills_dest / "aim-browser"
             comp_dir.mkdir(parents=True)
             (comp_dir / "SKILL.md").write_text(
@@ -435,7 +562,6 @@ class TestInstallSmoke(unittest.TestCase):
             self.assertIn("$ARGUMENTS", generic_aim.read_text(encoding="utf-8"))
             self.assertTrue((commands_dest / "my-custom.md").is_file(), "unrelated user command must be preserved")
 
-            # Also verify POSIX install.sh generates the same wrappers when bash is available
             if os.name != "nt" and shutil.which("bash"):
                 sh_root = Path(tmp) / "proj" / ".opencode"
                 sh_skills = sh_root / "skills"
@@ -456,7 +582,6 @@ class TestInstallSmoke(unittest.TestCase):
         compat = (ROOT / "docs" / "VESSEL_DUAL_COMPAT.md").read_text(encoding="utf-8")
         manifest = (VESSELS / "opencode" / "manifest.txt").read_text(encoding="utf-8")
 
-        # Both global (~/.config/opencode/skills) and project-local (.opencode/skills) + commands/ must be documented
         self.assertIn(".config/opencode/skills", readme)
         self.assertIn(".opencode/skills", readme)
         self.assertIn(".config/opencode/commands", readme)
@@ -516,6 +641,165 @@ class TestDeepSeekVessel(unittest.TestCase):
         self.assertIn(".dsh/skills", compat)
 
 
+class TestCodexDesktopVessel(unittest.TestCase):
+    """SKIL-004: Windows 11 OpenAI Codex Desktop (`codex-desktop`) pack, overrides, scope & docs."""
+
+    def test_codex_desktop_manifest_and_exclusions(self):
+        ids = manifest_ids("codex-desktop")
+        expected = [
+            "aim-mail",
+            "aim-communicate",
+            "aim-calc",
+            "aim-memory-search",
+            "aim-list-sessions",
+            "aim-export-cartridge",
+            "aim-memory-wiki",
+            "aim-handoff",
+            "aim-sessions",
+            "aim-audit",
+            "aim-codex-context",
+        ]
+        self.assertEqual(ids, expected)
+        for excluded in ("aim-bwrap-forge", "aim-grok-context", "aim-rename-session"):
+            self.assertNotIn(excluded, ids)
+
+    def test_codex_context_and_windows_handoff_contracts(self):
+        ctx_dir = VESSELS / "codex-desktop" / "skills" / "aim-codex-context"
+        ctx_txt = (ctx_dir / "SKILL.md").read_text(encoding="utf-8")
+        fm_ctx = parse_frontmatter(ctx_txt)
+        self.assertEqual(fm_ctx.get("name"), "aim-codex-context")
+        self.assertEqual(ctx_dir.name, str(fm_ctx.get("name")))
+        for token in (
+            r"%USERPROFILE%\.codex\skills",
+            r".codex\skills",
+            r".agents\skills",
+            "$aim-",
+            "mcp__aim_mail__aim_mail",
+            "functions.exec_command",
+            "functions.apply_patch",
+            ".sandbox",
+            r".\aim.cmd",
+            "9009",
+            "search_lancedb",
+        ):
+            self.assertIn(token, ctx_txt, f"aim-codex-context missing live Win11 fact: {token}")
+
+        ho_dir = VESSELS / "codex-desktop" / "skills" / "aim-handoff"
+        ho_txt = (ho_dir / "SKILL.md").read_text(encoding="utf-8")
+        fm_ho = parse_frontmatter(ho_txt)
+        self.assertEqual(fm_ho.get("name"), "aim-handoff")
+        for token in (
+            r".\aim.cmd",
+            "codex-blackbox",
+            "functions.apply_patch",
+            "mcp__aim_mail__aim_mail",
+            "git push origin main",
+        ):
+            self.assertIn(token, ho_txt, f"codex-desktop aim-handoff missing Windows fact: {token}")
+
+    def test_forbidden_posix_constructs_absent_from_codex_desktop_overrides_and_install(self):
+        import sys
+
+        forbidden_re = re.compile(r"\bbwrap\b|\btmux\b|/bin/bash|(?<![A-Za-z0-9_])\.\/aim\b")
+        for md_path in (VESSELS / "codex-desktop" / "skills").rglob("SKILL.md"):
+            body = md_path.read_text(encoding="utf-8")
+            m = forbidden_re.search(body)
+            self.assertIsNone(
+                m,
+                f"{md_path.relative_to(ROOT)} contains forbidden POSIX token {m.group(0)!r}" if m else "",
+            )
+
+        install_py = ROOT / "scripts" / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_codex_skills = Path(tmp) / ".codex" / "skills"
+            # Pre-seed internal `.system` (must be preserved) and stale `aim-bwrap-forge` (must be pruned)
+            (fake_codex_skills / ".system").mkdir(parents=True)
+            (fake_codex_skills / ".system" / "marker.txt").write_text("keep", encoding="utf-8")
+            (fake_codex_skills / "aim-bwrap-forge").mkdir(parents=True)
+            (fake_codex_skills / "aim-bwrap-forge" / "SKILL.md").write_text("stale", encoding="utf-8")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(install_py),
+                    "--vessel",
+                    "codex-win",
+                    "--dest",
+                    str(fake_codex_skills),
+                    "--mode",
+                    "copy",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+            self.assertIn("Hint (Codex Desktop):", proc.stdout)
+            self.assertTrue((fake_codex_skills / ".system" / "marker.txt").is_file(), ".system must be preserved")
+            self.assertFalse((fake_codex_skills / "aim-bwrap-forge").exists(), "stale aim-bwrap-forge must be cleaned")
+            self.assertTrue((fake_codex_skills / "aim-codex-context" / "SKILL.md").is_file())
+            installed_handoff = (fake_codex_skills / "aim-handoff" / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIsNone(forbidden_re.search(installed_handoff))
+
+    def test_codex_desktop_aliases_scope_resolution_and_docs(self):
+        import sys
+
+        scripts_dir = str(ROOT / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import install as install_mod
+
+        self.assertEqual(install_mod.normalize_vessel("codex-desktop"), "codex-desktop")
+        self.assertEqual(install_mod.normalize_vessel("codex-win"), "codex-desktop")
+        self.assertEqual(install_mod.normalize_vessel("codex-app"), "codex-desktop")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp) / "home"
+            fake_proj = Path(tmp) / "proj"
+            fake_home.mkdir()
+            fake_proj.mkdir()
+
+            self.assertEqual(
+                install_mod.resolve_default_dest("codex-desktop", "user", home=fake_home, cwd=fake_proj),
+                fake_home / ".codex" / "skills",
+            )
+            self.assertEqual(
+                install_mod.resolve_default_dest("codex-desktop", "project", home=fake_home, cwd=fake_proj),
+                fake_proj / ".agents" / "skills",
+            )
+
+            env = os.environ.copy()
+            env["HOME"] = str(fake_home)
+            env["USERPROFILE"] = str(fake_home)
+            proc_user = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "install.py"), "--vessel", "codex-desktop", "--scope", "User", "--mode", "copy"],
+                cwd=str(fake_proj),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_user.returncode, 0, f"{proc_user.stdout}\n{proc_user.stderr}")
+            self.assertTrue((fake_home / ".codex" / "skills" / "aim-codex-context" / "SKILL.md").is_file())
+
+            proc_proj = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "install.py"), "--vessel", "codex-app", "--scope", "Project", "--mode", "copy"],
+                cwd=str(fake_proj),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_proj.returncode, 0, f"{proc_proj.stdout}\n{proc_proj.stderr}")
+            self.assertTrue((fake_proj / ".agents" / "skills" / "aim-codex-context" / "SKILL.md").is_file())
+
+        codex_doc = ROOT / "docs" / "CODEX_WINDOWS.md"
+        self.assertTrue(codex_doc.is_file(), "docs/CODEX_WINDOWS.md required")
+        doc_txt = codex_doc.read_text(encoding="utf-8")
+        for token in ("codex-desktop", "mcp__aim_mail__aim_mail", "functions.apply_patch", r".\aim.cmd", "9009"):
+            self.assertIn(token, doc_txt)
+
+
 class TestPolicyDoc(unittest.TestCase):
     def test_dual_compat_policy_exists(self):
         path = ROOT / "docs" / "VESSEL_DUAL_COMPAT.md"
@@ -523,6 +807,7 @@ class TestPolicyDoc(unittest.TestCase):
         text = path.read_text(encoding="utf-8")
         self.assertIn("AGY", text)
         self.assertIn("Grok", text)
+        self.assertIn("Codex Desktop", text)
         self.assertIn("dual", text.lower())
 
 

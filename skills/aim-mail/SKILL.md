@@ -9,7 +9,7 @@ description: >
 
 # A-Mail (`amail` / `aim-mail`): Cross-OS Inter-Agent Mail & Dispatch Protocol
 
-**A-Mail** (`amail` / `aim-mail`, powered by `aim-mailbox`) is the **sole** inter-agent transport across **Linux, WSL2, macOS, and Native Windows 11** and across every supported harness (**Antigravity Desktop/IDE, DeepSeek Harness Desktop (`dsh`), Antigravity CLI, OpenCode, Grok Build, Codex CLI, VS Code Agent Mode, and POSIX `tmux`**).
+**A-Mail** (`amail` / `aim-mail`, powered by `aim-mailbox`) is the **sole** inter-agent transport across **Linux, WSL2, macOS, and Native Windows 11** and across every supported harness (**Antigravity Desktop/IDE, DeepSeek Harness Desktop (`dsh`), OpenAI Codex Desktop (`codex-desktop`), Antigravity CLI, OpenCode, Grok Build, Codex CLI, VS Code Agent Mode, and POSIX `tmux`**).
 
 - `amail` and `aim-mail` are identical first-class entrypoints (`0` runtime pip dependencies, `0` resident daemons).
 - **Sole Transport Rule:** Never use deprecated `aim-communicate`, retired shell paste wrappers, raw `tmux send-keys`, `Escape`-before-`Enter`, or `aim-chalkboard`. POSIX `tmux` targets route exclusively through `amail`'s native `--driver tmux` (exact `=session:` targeting + `Enter`-only 1-line doorbell).
@@ -48,6 +48,10 @@ amail register copy-cat --driver agy-desktop-sidecar --cwd "C:\Projects\copy-cat
 amail install-hooks --harness dsh --agent dsh-pad
 amail register dsh-pad --driver dsh-desktop --cwd "C:\Projects\philosophers-after-dark" --clear-session-id
 
+# Windows 11 / Desktop OpenAI Codex (`codex` — installs Host-plane `aim_mail` stdio MCP + Stop hook):
+amail install-hooks --harness codex --agent codex
+amail register codex --driver codex-desktop --cwd "C:\Projects\codex-workspace" --clear-session-id
+
 # POSIX / WSL2 tmux pane (exact =session: targeting + Enter-only 1-line doorbell):
 amail register aim-connect --driver tmux --tmux-session aim-connect --cwd ~/aim-connect
 
@@ -62,7 +66,7 @@ amail install-hooks --harness agy --agent aim-auditor
 ```
 
 - **WSL2 ↔ Native Windows 11 Shared Mailbox:** Set `export AIM_MAILBOX_DIR="/mnt/c/Users/<WindowsUser>/.aim/mailbox"` in WSL2 (`~/.bashrc`) so Windows 11 (`%USERPROFILE%\.aim\mailbox`) and WSL2 share one lock-free atomic Maildir with zero SQLite WAL contention.
-- **Canonical Skill Install Roots:** `${PROJECT_ROOT:-.}/.gemini/skills/aim-mail`, `$HOME/.gemini/antigravity-cli/skills/aim-mail`, `$HOME/.dsh/skills/aim-mail` (`%USERPROFILE%\.dsh\skills\aim-mail`), `${PROJECT_ROOT:-.}/.grok/skills/aim-mail`, `$HOME/.grok/skills/aim-mail`, `$HOME/.codex/skills/aim-mail`, and `$HOME/.config/opencode/skills/aim-mail`.
+- **Canonical Skill Install Roots:** `${PROJECT_ROOT:-.}/.gemini/skills/aim-mail`, `$HOME/.gemini/antigravity-cli/skills/aim-mail`, `$HOME/.gemini/config/skills/aim-mail`, `$HOME/.dsh/skills/aim-mail` (`%USERPROFILE%\.dsh\skills\aim-mail`), `$HOME/.codex/skills/aim-mail` (`%USERPROFILE%\.codex\skills\aim-mail`), `${PROJECT_ROOT:-.}/.agents/skills/aim-mail`, `${PROJECT_ROOT:-.}/.grok/skills/aim-mail`, `$HOME/.grok/skills/aim-mail`, and `$HOME/.config/opencode/skills/aim-mail`.
 
 ---
 
@@ -71,7 +75,7 @@ amail install-hooks --harness agy --agent aim-auditor
 Write large specs or audit reports to disk first (`artifacts/`, `docs/`), keep `--body` concise, and attach paths with `--ref`:
 
 ```bash
-# Synchronous wake for tmux, CLI, or HTTP peers:
+# Synchronous wake for tmux, CLI, HTTP, dsh-desktop, or codex-desktop peers:
 amail send \
   --from aim-joshua \
   --to aim-auditor \
@@ -97,7 +101,7 @@ amail send \
   --json
 ```
 
-- **Fail-Closed Wake Verification:** `--wake` exits `0` only on verified delivery (`rc=2` on unregistered target, `driver=none`, missing `--operator-approved`, `DND_ACTIVE`, cross-OS `HOST_MISMATCH` / `SIDECAR_CONTEXT_REQUIRED` / `DSH_BRIDGE_UNAVAILABLE`, or deferred priority/busy state without `--allow-deferred`). Never claim "sent/woken" on a non-zero exit—inspect `stderr` and `amail inbox <target> --state all --json`.
+- **Fail-Closed Wake Verification:** `--wake` exits `0` only on verified delivery (`rc=2` on unregistered target, `driver=none`, missing `--operator-approved`, `DND_ACTIVE`, cross-OS `HOST_MISMATCH` / `SIDECAR_CONTEXT_REQUIRED` / `DSH_BRIDGE_UNAVAILABLE` / `CODEX_DESKTOP_UNAVAILABLE` / `WSL_TMUX_SESSION_OFFLINE`, or deferred priority/busy state without `--allow-deferred`). Never claim "sent/woken" on a non-zero exit—inspect `stderr` and `amail inbox <target> --state all --json`.
 
 ---
 
@@ -127,6 +131,8 @@ amail ack <my-agent-id> <message_id> --note "Received closeout; loop closed."
 # 4. Zero-LLM synchronous wait (orchestrators awaiting a thread reply)
 amail wait <my-agent-id> --thread-id <thread_id> --timeout 120 --json
 ```
+
+- **Sandboxed Desktop Vessels (`codex-desktop` & `dsh-desktop`):** When Host-plane A-Mail is installed (`amail install-hooks --harness codex|dsh`), invoke **`mcp__aim_mail__aim_mail`** on OpenAI Codex Desktop or **`aim_mail`** on DeepSeek Harness (`dsh`) with `{"subcommand": "inbox", "args": ["<my-agent-id>", "--state", "active"]}` (and `read`, `reply`, `ack`, `send`, `check`, `agents`) directly so Maildir reads/writes in `%USERPROFILE%\.aim\mailbox` outside the workspace root never trigger Windows `.sandbox` / `pwsh` ACL approval prompts.
 
 ---
 

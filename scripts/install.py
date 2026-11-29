@@ -3,9 +3,10 @@
 Cross-platform skill pack installer for `aim-skill-library` (Windows 10/11, macOS, Linux, WSL).
 
 Usage:
-  python scripts/install.py --vessel agy --dest ~/.gemini/skills --mode auto
+  python scripts/install.py --vessel agy --dest ~/.gemini/config/skills --mode auto
   python scripts/install.py --vessel opencode --dest ~/.config/opencode/skills --mode auto
   python scripts/install.py --vessel codex --dest ~/.agents/skills --mode copy
+  python scripts/install.py --vessel codex-desktop --scope user --mode copy
   python scripts/install.py --vessel deepseek --dest ~/.dsh/skills --mode auto
 """
 from __future__ import annotations
@@ -25,12 +26,63 @@ SAFE_SKILL_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$")
 VESSEL_ALIASES = {
     "dsh": "deepseek",
     "deepseek-harness": "deepseek",
+    "codex-win": "codex-desktop",
+    "codex-app": "codex-desktop",
 }
 
 
 def normalize_vessel(vessel: str) -> str:
     key = vessel.strip().lower()
     return VESSEL_ALIASES.get(key, key)
+
+
+def resolve_default_dest(
+    vessel: str,
+    scope: str,
+    *,
+    home: Path | None = None,
+    cwd: Path | None = None,
+) -> Path:
+    """Resolve the canonical default destination directory for `--scope user|project`."""
+    norm_vessel = normalize_vessel(vessel)
+    norm_scope = scope.strip().lower()
+    if norm_scope not in ("user", "project"):
+        raise ValueError(f"Unsupported scope: {scope!r} (expected 'user' or 'project')")
+
+    home_dir = home if home is not None else Path.home()
+    proj_dir = cwd if cwd is not None else Path.cwd()
+
+    if norm_scope == "user":
+        if norm_vessel == "codex-desktop":
+            return home_dir / ".codex" / "skills"
+        if norm_vessel == "codex":
+            return home_dir / ".agents" / "skills"
+        if norm_vessel == "deepseek":
+            dsh_home = os.environ.get("DSH_HOME", "").strip()
+            base = Path(os.path.expanduser(dsh_home)) if dsh_home else (home_dir / ".dsh")
+            return base / "skills"
+        if norm_vessel == "agy":
+            if os.name == "nt":
+                return home_dir / ".gemini" / "config" / "skills"
+            return home_dir / ".gemini" / "antigravity-cli" / "skills"
+        if norm_vessel == "grok":
+            return home_dir / ".grok" / "skills"
+        if norm_vessel == "opencode":
+            return home_dir / ".config" / "opencode" / "skills"
+        raise ValueError(f"No default user destination known for vessel: {norm_vessel}")
+
+    # project scope
+    if norm_vessel in ("codex-desktop", "codex"):
+        return proj_dir / ".agents" / "skills"
+    if norm_vessel == "deepseek":
+        return proj_dir / ".dsh" / "skills"
+    if norm_vessel == "agy":
+        return proj_dir / ".gemini" / "skills"
+    if norm_vessel == "grok":
+        return proj_dir / ".grok" / "skills"
+    if norm_vessel == "opencode":
+        return proj_dir / ".opencode" / "skills"
+    raise ValueError(f"No default project destination known for vessel: {norm_vessel}")
 
 
 def _remove_target(path: Path) -> None:
@@ -166,6 +218,12 @@ def install_vessel_pack(
     dest.mkdir(parents=True, exist_ok=True)
     print(f"Vessel={vessel} dest={dest} mode={effective_mode} root={root}")
 
+    if vessel == "codex-desktop":
+        stale_bwrap = dest / "aim-bwrap-forge"
+        if stale_bwrap.exists() or stale_bwrap.is_symlink():
+            _remove_target(stale_bwrap)
+            print(f"clean  {stale_bwrap} (removed POSIX-only skill from codex-desktop root)")
+
     for raw_line in manifest.read_text(encoding="utf-8").splitlines():
         skill_id = raw_line.strip()
         if not skill_id or skill_id.startswith("#"):
@@ -179,7 +237,7 @@ def install_vessel_pack(
         elif src_global.is_dir():
             src = src_global
         else:
-            print(f"SKIP {skill_id} (missing skills/{skill_id} — not in this library)")
+            print(f"SKIP {skill_id} (missing skills/{skill_id} -- not in this library)")
             continue
 
         target = dest / skill_id
@@ -219,8 +277,13 @@ def install_vessel_pack(
         if eff_cmds is not None:
             sync_opencode_commands(dest, eff_cmds)
 
-    print("Done. Companion tools (browser suite, google Workspace, …) install from their own repos — see docs/COMPANIONS.md")
+    print("Done. Companion tools (browser suite, google Workspace, ...) install from their own repos -- see docs/COMPANIONS.md")
     print(f"Ensure the host CLI scans: {dest}")
+    if vessel == "codex-desktop":
+        print(
+            "Hint (Codex Desktop): Open /skills or start a New thread in Codex Desktop to reload "
+            "updated skills; invoke with $<skill-id> (e.g. $aim-handoff)."
+        )
     return 0
 
 
@@ -229,9 +292,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--vessel",
         required=True,
-        help="Target vessel: agy | grok | opencode | codex | deepseek (aliases: dsh, deepseek-harness)",
+        help=(
+            "Target vessel: agy | grok | opencode | codex | codex-desktop | deepseek "
+            "(aliases: codex-win, codex-app, dsh, deepseek-harness)"
+        ),
     )
-    parser.add_argument("--dest", required=True, help="Destination skills directory")
+    parser.add_argument(
+        "--dest",
+        default="",
+        help="Destination skills directory (optional when --scope user|project is set)",
+    )
+    parser.add_argument(
+        "--scope",
+        type=str.lower,
+        choices=["user", "project"],
+        default="",
+        help="Resolve default destination for user-global or project-local scope when --dest is omitted",
+    )
     parser.add_argument(
         "--mode",
         choices=["auto", "symlink", "copy"],
@@ -254,7 +331,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Only regenerate OpenCode commands/*.md wrappers from an existing skills directory",
     )
     args = parser.parse_args(argv)
-    dest_path = Path(os.path.expanduser(args.dest))
+
+    if args.dest.strip():
+        dest_path = Path(os.path.expanduser(args.dest.strip()))
+    elif args.scope:
+        try:
+            dest_path = resolve_default_dest(args.vessel, args.scope)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+    else:
+        parser.error("either --dest <dir> or --scope user|project is required")
+
     cmd_dest = Path(os.path.expanduser(args.commands_dest)) if args.commands_dest.strip() else None
 
     if args.sync_commands_only:

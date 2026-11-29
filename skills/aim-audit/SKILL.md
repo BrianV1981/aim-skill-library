@@ -106,6 +106,7 @@ Use timeouts on embed/network paths. Prefer the target’s own `test.sh` / pytes
 
 A.I.M. vessels (adapt names; do not assume a global `aim` alias):
 
+**POSIX (`bash`):**
 ```bash
 ./aim --help
 ./aim doctor
@@ -116,7 +117,16 @@ timeout 25 ./aim search worktree --top-k 1
 # secrets heuristic on tracked files only
 ```
 
-Host CLIs differ; invoke the project wrapper or `joshua_os/.aim_core/aim_cli.py` (legacy nest: `aim-agy_os/`).
+**Windows (`PowerShell` — Codex Desktop, DSH, AGY, OpenCode):**
+```powershell
+.\aim.cmd --help
+.\aim.cmd doctor
+.\aim.cmd map
+.\aim.cmd search worktree --top-k 1
+# LICENSE: gh api repos/<owner>/<repo>/license --jq .license.spdx_id
+```
+
+Host CLIs differ; invoke the project wrapper (`./aim` on POSIX, `.\aim.cmd` on Windows) or `joshua_os/.aim_core/aim_cli.py` via the project venv (`joshua_os/venv/bin/python3` or `joshua_os\venv\Scripts\python.exe`).
 
 ## 8. File / edit tools (dual vessel)
 
@@ -126,6 +136,8 @@ When creating or amending the living audit:
 |------|--------------------|---------------|------|
 | **Grok** | `write` | `search_replace` | `read_file` |
 | **AGY** | `write_to_file` | `replace_file_content` | host read |
+| **DeepSeek (`dsh`)** | `write` | `edit` | `read` |
+| **Codex Desktop (`codex-desktop`)** | `functions.apply_patch` | `functions.apply_patch` | `functions.exec_command` (`Get-Content`) |
 
 ## 9. Triggers
 
