@@ -11,6 +11,7 @@ aim-grok-context
 aim-handoff
 aim-sessions
 aim-audit
+aim-static-site
 aim-bwrap-forge
 aim-mega-guide
 aim-mega-article

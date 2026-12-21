@@ -11,6 +11,7 @@ aim-handoff
 aim-sessions
 aim-rename-session
 aim-audit
+aim-static-site
 aim-bwrap-forge
 aim-mega-guide
 aim-mega-article
