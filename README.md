@@ -116,6 +116,7 @@ Installed by `scripts/install.{sh,ps1,py}` from the `skills/` tree (with per-ves
 | **aim-sessions** | Project-scoped session notebook (FTS5 search & recall via `./aim sessions` / `.\aim.cmd sessions`) | agy, grok, opencode, codex, codex-desktop, deepseek |
 | **aim-rename-session** | Rename active Antigravity CLI session title from within the agent loop | **agy only** |
 | **aim-audit** | Evolving product-truth audit (living `AUDIT_<SLUG>.md`) | agy, grok, opencode, codex, codex-desktop, deepseek |
+| **aim-static-site** | Performance-first static launch sites + 320px Playwright QA + Cloudflare Pages deploy | agy, grok, opencode, codex, codex-desktop, deepseek |
 | **aim-grok-context** | aim-grok vessel context | **grok only** |
 | **aim-bwrap-forge** | bubblewrap sandbox forge + optional tmux isolation (POSIX) | agy, grok, opencode, codex |
 | **aim-mega-guide** | Single-source Mega Guide / SOP from long-form transcript | agy, grok, opencode, deepseek |

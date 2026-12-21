@@ -2,7 +2,7 @@
 # type: library | companion
 # Personas (roles) live in aim-coagents/personas — not here.
 version: 1
-updated: 2026-11-29
+updated: 2026-12-21
 
 skills:
   - id: aim-mail
@@ -92,6 +92,12 @@ skills:
   - id: aim-audit
     type: library
     description: Evolving product-truth audit (living AUDIT_<SLUG>.md, update in place)
+    status: active
+    vessels: [agy, grok, opencode, codex, codex-desktop, deepseek]
+
+  - id: aim-static-site
+    type: library
+    description: Build, optimize, QA-test, and ship static launch sites (HTML/tokens/vanilla JS) to Cloudflare Pages
     status: active
     vessels: [agy, grok, opencode, codex, codex-desktop, deepseek]
 

@@ -657,6 +657,7 @@ class TestCodexDesktopVessel(unittest.TestCase):
             "aim-handoff",
             "aim-sessions",
             "aim-audit",
+            "aim-static-site",
             "aim-codex-context",
         ]
         self.assertEqual(ids, expected)
