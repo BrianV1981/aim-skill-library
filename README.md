@@ -1,6 +1,6 @@
 # aim-skill-library
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support%20solo%20dev-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/BrianV1981)
 
 **Shareable A.I.M. skills — bodies in this repo, install into any vessel.**
@@ -298,7 +298,7 @@ The pack also ships **`aim-dsh-context`** (`vessels/deepseek/skills/`), which ma
 
 **[Buy Me a Coffee →](https://www.buymeacoffee.com/BrianV1981)**
 
-MIT — fork it, keep it, walk away with the files.
+Apache-2.0 — fork it, keep it, walk away with the files (with explicit patent protection and trademark/brand boundaries — see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
 ---
 
