@@ -142,20 +142,25 @@ Do not drop §3–§4 or §7 when the mission is non-trivial.
 
 ---
 
-## 4. Tmux baton pass (optional)
+## 4. Verified In-Place Session Relay (`./aim relay`, `#216`)
 
-Only if the Operator asks you to spawn the next agent:
+When rotating into a fresh session (either requested by the Operator or to reset an aging OAuth context window without compaction loss), **NEVER** spawn random `${CURRENT_SESSION}-<rand>` orphan `tmux` sessions (which break `aim-connect` and `amail` bindings) and **NEVER** run blind `sleep` + `send-keys` scripts.
 
-1. `CURRENT_SESSION=$(tmux display-message -p '#{session_name}')`
-2. New name: `${CURRENT_SESSION}-` + 6 random alphanumerics
-3. `tmux new-session -d -s "$NEW" "grok"` (or `agy` / `opencode` as appropriate)
-4. Load handoff into buffer and paste (not long `send-keys` novels):
-   - `tmux set-buffer "$(cat /abs/path/HANDOFF.md)"`
-   - `tmux paste-buffer -p -t "=$NEW:"`
-5. Submit in a separate call (`Enter` only):
-   - `tmux send-keys -t "=$NEW:" Enter`
-6. Use A-Mail (`aim-mail` / `amail`) when messaging an *existing* peer session (never raw `tmux send-keys` or standalone `tmux` paste scripts).
-7. Report `tmux attach -t <new>` to Operator; witty goodbye optional.
+Instead, after pushing `memory-wiki/` and `HANDOFF.md` in §6, invoke the verified 5-stage state machine as the **final command of your turn** and immediately stop calling tools:
+
+```bash
+# Preview pre-flight validation & derived ticket-tagged titles (optional):
+./aim relay --dry-run --json
+
+# Launch verified in-place session rotation (seals Blackbox, titles outgoing session with ticket #s,
+# detaches supervisor, waits for 2 consecutive idle checks, sends /new or /clear with post-reset proof
+# & retries, pins HANDOFF.md directly at Turn 1 with Enter-retry, and titles incoming session):
+./aim relay --json
+```
+
+- **Fail-Closed Safety:** `./aim relay` aborts (`rc=2`) if the foreground pane dropped to a raw shell (`bash`/`zsh`/`pwsh`), aborts before pasting if `/new` fails verification, retries swallowed `Enter` submissions automatically, and writes an auditable receipt to `joshua_os/archive/relay/last_relay.json` (`./aim relay status --json`).
+- **Turn-1 Pinned Digest Rule:** When booting on a Turn-1 pinned `HANDOFF.md`, reply with a compact `<=10`-line **Pinned Mission Digest** (Active Tickets, Priority Goal, `§5` Critical Traps Acknowledged, First Action) — never echo all `16 KB` back verbatim.
+- **Messaging an *existing* peer session:** Always use A-Mail (`amail` / `aim-mail`), never raw `tmux send-keys`.
 
 ---
 

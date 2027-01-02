@@ -151,20 +151,13 @@ Before executing the final Tmux baton pass or exiting, you MUST seal your curren
 
 ---
 
-## 5. Tmux baton pass (optional)
+## 5. Verified In-Place Session Relay (`./aim relay`, `#216`)
 
-Only if the Operator asks you to spawn the next agent:
+When rotating into a fresh session, **NEVER** spawn random `${CURRENT_SESSION}-<rand>` orphan `tmux` sessions and **NEVER** run blind `sleep` + `send-keys` scripts. After pushing `memory-wiki/` and `HANDOFF.md` in §7, run **`./aim relay --harness opencode --json`** (`./aim relay --dry-run --json` to preview) as the **final command of your turn** and immediately stop calling tools:
 
-1. `CURRENT_SESSION=$(tmux display-message -p '#{session_name}')`
-2. New name: `${CURRENT_SESSION}-` + 6 random alphanumerics
-3. `tmux new-session -d -s "$NEW" "grok"` (or `agy` / `opencode` as appropriate)
-4. Load handoff into buffer and paste (not long `send-keys` novels):
-   - `tmux set-buffer "$(cat /abs/path/HANDOFF.md)"`
-   - `tmux paste-buffer -p -t "=$NEW:"`
-5. Submit in a separate call (`Enter` only):
-   - `tmux send-keys -t "=$NEW:" Enter`
-6. Use A-Mail (`aim-mail` / `amail`) when messaging an *existing* peer session (never raw `tmux send-keys` or standalone `tmux` paste scripts).
-7. Report `tmux attach -t <new>` to Operator; witty goodbye optional.
+1. **5-Stage Verified State Machine:** Validates `HANDOFF.md` & budgets, seals Blackbox, blocks raw-shell panes (`rc=2`), waits for 2 consecutive idle checks, sends `/new` with post-reset verification & retries, pins `HANDOFF.md` directly at Turn 1 with swallowed-`Enter` retries, and logs `joshua_os/archive/relay/last_relay.json` (`./aim relay status --json`).
+2. **Turn-1 Pinned Digest Rule:** When booting on a Turn-1 pinned `HANDOFF.md`, reply with a compact `<=10`-line **Pinned Mission Digest** rather than echoing `16 KB` twice.
+3. **Messaging an *existing* peer session:** Always use A-Mail (`aim-mail` / `amail`), never raw `tmux send-keys`.
 
 ---
 

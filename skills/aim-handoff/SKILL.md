@@ -142,26 +142,17 @@ Do not drop §3–§4 or §7 when the mission is non-trivial.
 
 ---
 
-## 4. Tmux baton pass (optional)
+## 4. Verified In-Place Session Relay (`./aim relay`, `#216`)
 
-Only if the Operator asks you to spawn the next agent:
+When rotating into a fresh session (requested by the Operator or to reset an aging OAuth context window without compaction loss), **NEVER** spawn random `${CURRENT_SESSION}-<rand>` orphan `tmux` sessions (which break `aim-connect` and `amail` bindings) and **NEVER** run blind `sleep` + `send-keys` scripts.
 
-1. `CURRENT_SESSION=$(tmux display-message -p '#{session_name}')`
-2. New name: `${CURRENT_SESSION}-` + 6 random alphanumerics
-3. `tmux new-session -d -s "$NEW" "grok"` (or `agy` / `opencode` as appropriate)
-4. Load handoff into buffer and paste (not long `send-keys` novels):
-   - `tmux set-buffer "$(cat /abs/path/HANDOFF.md)"`
-   - `tmux paste-buffer -p -t "=$NEW:"`
-5. Submit in a separate call (`Enter` only):
-   - `tmux send-keys -t "=$NEW:" Enter`
-6. Use A-Mail (`aim-mail` / `amail`) when messaging an *existing* peer session (never raw `tmux send-keys` or standalone `tmux` paste scripts).
-7. Report `tmux attach -t <new>` to Operator; witty goodbye optional.
+After pushing `memory-wiki/` and `HANDOFF.md` in §6, invoke **`./aim relay --json`** (`./aim relay --dry-run --json` to preview) as the **final command of your turn** and immediately stop calling tools:
 
-**DeepSeek Harness (`dsh`) / OpenAI Codex Desktop / native Windows — no `tmux`:** do not attempt steps 1–6.
-Instead: leave the updated `HANDOFF.md` at the repo root, then either (a) tell the
-Operator to open a fresh session/thread with "Read HANDOFF.md and continue", or
-(b) spawn a `subagent` whose prompt is the handoff path and the next-step queue.
-Use `aim-mail` (`amail` / `mcp__aim_mail__aim_mail` / `aim_mail`) when a peer session is already running.
+1. **5-Stage Verified State Machine:** Validates `HANDOFF.md` & budgets (`--compact-if-needed`), seals Blackbox, renames the outgoing session with ticket numbers (`[#NNN] ...`), blocks raw-shell panes (`rc=2`), waits for 2 consecutive idle checks, sends `/new` (`/clear` on Claude/Grok) with post-reset proof & retries, pins `HANDOFF.md` at Turn 1 with swallowed-`Enter` retries, titles the incoming session, and writes `joshua_os/archive/relay/last_relay.json` (`./aim relay status --json`).
+2. **Turn-1 Pinned Digest Rule:** When booting on a Turn-1 pinned `HANDOFF.md`, reply with a compact `<=10`-line **Pinned Mission Digest** rather than echoing `16 KB` twice.
+3. **Messaging an *existing* peer session:** Always use A-Mail (`aim-mail` / `amail`).
+
+**DeepSeek Harness (`dsh`) / OpenAI Codex Desktop / native Windows without `tmux` or Antigravity `ConversationService`:** leave the updated `HANDOFF.md` at the repo root and tell the Operator to open a fresh thread with "Read HANDOFF.md and continue" (on Windows Antigravity Desktop/CLI where `ANTIGRAVITY_LS_ADDRESS` is active, `.\aim.ps1 relay --json` automatically falls back to `ConversationService/CreateConversation`).
 
 ---
 
